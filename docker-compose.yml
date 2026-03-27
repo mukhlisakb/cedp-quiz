@@ -1,0 +1,34 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rust-stress-sim
+    ports:
+      - "8080:8080"
+    # ── Resource limits (make bottleneck & OOM more pronounced) ──
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: "0.5"
+    environment:
+      # Memory: server starts returning 500 after leaking this much
+      LEAK_THRESHOLD_MB: "80"
+      # CPU: if a query takes longer than this → 500
+      QUERY_TIMEOUT_MS: "600"
+      # Max parallel heavy queries before server rejects with 500
+      MAX_CONCURRENT_QUERIES: "3"
+      RUST_LOG: "info"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
